@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex 桌面插件安装助手"
+  short_description: "为 Windows 版 Codex 插件管理系统导入、配置并核验本地插件"
+  default_prompt: "使用 $codex-mod-installer 检查这个插件是否兼容，在当前 Windows 账户中导入并验证，先保持关闭。"
