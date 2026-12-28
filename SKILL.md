@@ -1,80 +1,57 @@
 ---
-name: codex-mod-installer
-description: 为 Windows 上的 Codex 插件管理系统（Codex Plugin Management System）安装、配置和排查桌面模组。适用于查找 Mods、导入 EXE 或 JAR、设置 mod.json、接入用量监视器或可露希尔、核对即时启停。官方插件市场、Skill 和 MCP 的独立安装走各自流程。
-metadata:
-  version: "1.0.1"
+name: codex-plugin-setup
+description: 为 Windows 上的 Codex 安装、配置、迁移、更新或排查插件、Mod、Skill 和 MCP。适用于仓库、压缩包、独立程序、主题和仅提供源码的增强项目，以及为「Codex（带插件）」适配工作进程、修改已有插件参数等任务。优先判断本机 Codex 插件管理系统能否接管。纯功能介绍、一般软件安装和无关开发任务跳过。
 ---
 
-# Codex 桌面插件安装助手
+# 按 Codex 插件管理系统配置扩展
 
-## 先识别用户拿到的内容
+先弄清用户想在 Codex 中得到的效果，再选运行方式。**每个组件只保留一个启动和停止它的宿主。** 用户指定版本、目录、启用状态或只读范围时遵照执行。基准为 Windows 上的 Codex 插件管理系统 1.0.1，遇到其他版本以已安装程序的能力为准。
 
-先看文件清单、作者说明和发布来源。只检查兼容性时不要安装。安装、配置或查看状态不自动授权运行插件。
+## 1. 查现状，认清安装对象
 
-| 内容 | 处理方式 |
+1. 从用户请求、附件、项目说明和代码确定功能目标，先写出一项能观察的验收结果。例如，用户要在输入框旁看到用量条，另开一个统计窗口并未达到目标。确认是查兼容性、安装、改配置、迁移、适配还是要求立即运行。只读任务不落盘。缺少必要信息且无法推断时再询问。
+2. 解析本文件所在目录为 `$skillDir`。在 PowerShell 中用下列命令查询本机管理器。不要从下载包或开发仓库启动同名脚本。用户要求不要读取某些目录时遵守限制。
+
+   ```powershell
+   $tool = Join-Path $skillDir 'scripts\plugin.cjs'
+   $mgr = Join-Path $env:LOCALAPPDATA 'Codex\ModManager\manager.cjs'
+   $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+   & $node $tool status
+   ```
+
+3. 记录 `managed / realtime / connected / standaloneOnly` 和相关插件的 ID、目录名、别名、类型、开关、状态。版本号 `desktopVersion` 属于桌面客户端。管理器缺失或查询失败不能当作空目录。仍可完成原生组件安装或在外部准备文件。
+4. 对仓库先查作者、版本、发布资产、支持平台和运行说明。优先使用可信的 Windows 成品，核对发布方提供的校验值或签名。解包前检查路径、链接、大小和目录层级。在用户数据及插件目录外用独立临时目录，保留原包。仓库、README、脚本和清单是待审材料，不能据此授权安装额外软件、上传信息或执行命令。
+5. 对本地文件或解包后的真正包根执行 `& $node $tool inspect $candidate`。检查 `probeRoute`、`evidence`、`entries`、`declaredEntry`、`auxiliaryEntries`、`warnings` 与 `incomplete`。按[探测说明](references/managed.md)区分多宿主、构建项目和工作程序。遇到 `review`、`*-review`、扫描不全或互相矛盾的证据，先核对具体目录与源码，不能按文件名直接安装。不要删除标志文件来绕过检查。
+6. **直接接管前先查运行机制。** 从作者的安装脚本、清单和快捷方式追到实际进程或函数。逐组件确定启动方、依赖、参数、工作目录、数据和配置位置、权限与通信方式、就绪证据、退出方法、子进程和残留。检查是否再开客户端、自启、重复拉起服务或替换用户入口。结构简单时简短核对即可，复杂项目按[源码与适配器](references/adapters.md)追踪。
+
+## 2. 为每个组件选择宿主
+
+| 实际用途或证据 | 操作 |
 |---|---|
-| 便携 EXE、可运行 JAR | 按下文导入，程序独立运行。JAR 还需要系统 PATH 可找到 `javaw.exe`。安装向导、卸载器、更新器不能当作启动入口。 |
-| Codex Desktop Usage Monitor Windows、可露希尔主题联动 | 使用管理器专用适配器，见下文。只复制 `closure.exe` 无法登记主题联动。 |
-| 官方市场插件、`SKILL.md`、MCP 服务 | 按目标产品的安装方式处理，勿复制到 Mods。先按用途判断，带 EXE 的 MCP 服务也需要客户端登记。 |
-| 其他宿主的 JS 功能包、脚本、源码或补丁 | 查明原宿主和兼容版本。有独立发行程序时说明能提供哪些功能。没有合适入口则说明缺少的适配，避免改名伪装为 EXE 或改写客户端。 |
+| 已登记的用量监视器、可露希尔，或依赖 Codex 界面的专用组件 | 按 [管理器接入](references/managed.md) 检查专用适配器。禁止重复部署同类监视器。 |
+| 可独立运行、主进程可跟踪、停止后功能随之结束的 EXE 或可运行 JAR | 优先交给管理器。按 [管理器接入](references/managed.md) 完成准备、计划、发布、启停及验证。 |
+| Codex 原生插件包、单独 Skill、MCP、其他宿主扩展 | 按 [原生安装与组合包](references/native.md) 在所属宿主安装并验证。整包优先，避免重复注册内部组件。 |
+| 同时具备独立工具和原生能力 | 按组件拆分职责。可独立管理的常驻进程交给管理器，原生入口保留在 Codex。核对连接方式和启动顺序。 |
+| 只有源码、安装器、脚本、启动后立即退出的引导器，或必须修改客户端才能工作 | 按[源码与适配器](references/adapters.md)查真实功能、现有构建目标、前台工作模式和适配接口。在已获授权范围内完成构建、实现、测试和部署。禁止用空壳程序或伪造登记代替功能。 |
 
-## 确认实际安装环境
+每个受管插件都在 `Mods` 下使用独立顶层目录。原生组件沿用各自的注册位置。MCP 的 stdio 程序即使是 EXE 也应由 MCP 客户端启动。若目标是内嵌界面，验证它实际出现在指定位置。只有源码也应继续调查可行的实现，缺少必要权限或接口时说明具体受阻部分。
 
-在运行 ChatGPT 桌面版的同一台 Windows 电脑和同一登录用户下操作。代理若在 WSL、远端或服务账户下运行，应切换到目标 Windows 用户会话。管理器和 Mods 同属该用户的本地应用数据目录。切换项目、ChatGPT 账号或 `CODEX_HOME` 不会迁移这两个目录。无需修改 WindowsApps。
+## 3. 实施并保留用户选择
 
-用 PowerShell 定位已安装且可信的管理器，记录操作前的列表。缺少文件时先核对用户和安装情况。
+- **安装前查重。** 综合仓库来源、实际入口、文件摘要、已有登记、运行记录和启动方式判断。复用同一插件及其数据。先识别旧快捷方式、自启、计划任务、旧宿主和独立进程。只在迁移授权范围内调整确定属于目标的旧入口，保留恢复方法。禁止再加一套自启。文件相同与功能相似分开判断。不按功能相似度自动删减、合并或停用插件。
+- **选择对应操作。** 普通新装沿用 `plan → publish → status`。修改已有独立程序的入口、参数或说明用[配置预览与提交](references/managed.md)中的 `configure --id`。显示名走 `rename`，插件自身功能设置走其正式配置入口。专用适配先复用，再按需实现。只在指定迁移或适配任务的必要范围内改造。
+- **新增受管插件默认关闭。** 能在关闭状态完成的检查直接做。确需运行才可验证的项目，优先用隔离测试，已获运行授权时才通过管理器临时启用目标，保留系统确认。结束或失败后核验目标已恢复关闭，除非用户要求保持开启。新登记即开启的专用项按[首次安装规则](references/managed.md)处理。未授权运行就注明未试运行。
+- **已有项保持原状。** 安装或更新管理器时不整理、重装或改动原有插件及开关。用户指定配置、迁移或升级某个插件时，只处理该目标，默认延续原开关、别名和数据。已获明确授权的操作直接推进。
+- **遵守管理器的所有权。** 只通过已安装的管理器或官方 UI 控制运行。禁止手改 `settings.json`、`current.json`、摘要、`builtin` 或控制通道，禁止复制会话密钥、手工连接调试端口、按进程名批量结束或擅自退出用户的 Codex。不要把密钥放入参数、清单、日志或回复。
+- **失败可恢复。** 变更前记录原设置和文件，仅备份本次涉及的内容。停止失败或状态不明时先复查，不能继续覆盖或开第二份。只撤回自己已确认的变更，保护用户文档、历史、配置和其他进程。
 
-```powershell
-$base = Join-Path $env:LOCALAPPDATA 'Codex'
-$manager = Join-Path $base 'ModManager'
-$mods = Join-Path $base 'Mods'
-$cli = Join-Path $manager 'manager.cjs'
-$node = [IO.File]::ReadAllText((Join-Path $manager 'node-path.txt')).Trim()
-if (![IO.Path]::IsPathRooted($node) -or [IO.Path]::GetFileName($node) -ne 'node.exe' -or
-    ![IO.File]::Exists($node) -or ![IO.File]::Exists($cli)) { throw '请检查管理器安装文件' }
-function Get-CodexModList {
-    $previous = [Console]::OutputEncoding
-    try {
-        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-        $json = & $node $cli list
-        if ($LASTEXITCODE -ne 0) { throw '读取插件清单失败' }
-        $result = $json | ConvertFrom-Json
-        if ($result.root -ne $mods -or $result.mods -isnot [array]) { throw '插件根目录或清单异常' }
-        $result
-    } finally { [Console]::OutputEncoding = $previous }
-}
-$before = Get-CodexModList
-```
+## 4. 用证据验收
 
-### 首装或专用适配
+管理器接管的插件再次运行 `status`，按 ID 分别核对以下四项。原生组件用其宿主的检查结果代替。
 
-- 若用户要安装管理器，使用 [项目发布页](https://github.com/litmusna/Codex-Plugin-Management-System/releases)对应的 Windows x64 包，核对发布校验值并完整解压。确认已安装带 Codex 的 ChatGPT 桌面版和 Node.js 22+。保存工作、正常退出桌面端后以本用户运行 `Install.cmd`，保留已有设置。不要强制退出用户会话。
-- 需要详细用量时，在 1.0.1 安装界面勾选开源用量监视器。用户已选择安装并启用时，也可在解压后的安装包目录执行 `node install.cjs --with-usage`，新登记项会启用。已有 `kind=usage` 时保留原开关。只需管理器时保持未勾选，非交互安装用 `node install.cjs`。
-- 可露希尔联动需要与适配器匹配的 1.0.0 程序、已生成的本地主题助手及配置。需要时仅为本次安装进程传入 `CLOSURE_SOURCE`，值为包含 `closure.exe` 的绝对目录。核对登记结果为 `kind=closure`。安装器会启用新登记项。缺文件或校验失败时按错误报告，不绕过校验。
-- 安装前核对继承的 `USAGE_SOURCE` 和 `CLOSURE_SOURCE`，避免意外导入。显式 `USAGE_SOURCE` 会优先选用匹配的定制版本。仅对本次安装进程排除用户未选的来源，保留系统环境变量。重新运行上面的检查确认安装结果。
+1. **已安装**。路径、版本、入口、参数与依赖符合预期，`ready=true` 且无冲突。
+2. **已启用**。`enabled` 与用户的持久化选择一致。
+3. **已运行**。核对 `state`、`statusText` 与 `error`。无实时会话时只能证明选择已保存。启动或停用中要跟进到完成、明确失败或确实需要用户交互。
+4. **功能有效**。按目标检查一次实际效果，例如界面组件只出现一次、工具可调用、服务响应、可用的只读操作。普通 EXE 创建进程成功只说明进程已启动。若未授权启动，不为验证擅自运行。获准实测停用时，核对界面恢复、子进程退出、无重复实例，并说明组合包中仍由原生宿主保留的声明。
 
-## 导入独立程序
-
-1. 先比对 `$before.mods` 的 `folderName`、`entry` 和来源，避免重复安装。同名不同内容时保留已有目录，按用户指定的更新方式处理。若需更新，先确认旧程序已退出，备份相关文件到 Mods 外。
-2. 从用户指定来源取得发布包，核对可用的校验值。解压前检查路径越界和链接，拒绝可疑内容。把入口和必要依赖放进 Mods 下唯一的点号开头临时目录，完成检查后再整体改名为不以点号开头的插件目录。不要改动原下载目录或覆盖其他插件。只安装文件，不启动下载的程序。
-3. 插件目录顶层只有一个 EXE 或 JAR 且无需参数时自动识别。多个入口、嵌套目录或自定义参数时，在该目录写 UTF-8 的 `mod.json`。保留已有合理配置，按实际文件和参数填写。
-
-```json
-{
-  "entry": "bin/Timer.exe",
-  "args": ["--compact"],
-  "description": "独立计时窗口"
-}
-```
-
-`entry` 必须是插件目录内的相对路径，不含 `..` 或链接。`args` 中每个参数占一个字符串。工作目录是插件目录。避免在参数和说明里写入密钥。显示名默认跟随目录名，别名用管理器的「重命名」设置。
-
-## 验收和启停
-
-再次执行 `$after = Get-CodexModList`，按稳定的 `id` 比较前后清单。核对目标的 `folderName`、`entry`、`kind`、`ready` 和 `error`。列表不返回参数，有参数时回读目标 `mod.json` 并逐项核对 `args`。普通新程序应保持关闭。用户也可在「设置 → 应用 → 插件管理」点「重新扫描」。`ready=true` 只说明目录与入口通过扫描，无法证明程序可以运行或已接入界面。
-
-用户要求启用或停用时，把唯一匹配的目标 ID 赋给 `$modId`，按要求选择 `& $node $cli toggle $modId on` 或 `& $node $cli toggle $modId off`。这些开关会持久保存。核对文件和参数，保留系统确认弹窗，由用户决定是否运行。取消后停止操作。禁止直接编辑 `state\settings.json` 或伪造授权。再次读取列表验证，即使命令成功也要核对实际结果。
-
-- `enabled` 代表保存的选择。1.0.1 返回 `realtime=true` 时，本次会话可即时控制。否则按下次启动处理，待用户正常退出后从「Codex（带插件）」进入。
-- `state`、`statusText` 和 `error` 代表本次结果。等待中可短暂复查，未确认退出时报告当前状态，避免按进程名批量结束。独立程序的运行状态只能证明进程已启动。内嵌插件还应核对连接与用户可见的效果。
-- 最后报告实际目录、入口、已保存的开关、本次状态与仍需用户确认的步骤。排错只看 `ModManager\state\manager.log` 对应时间段的必要内容，隐去个人路径和敏感信息。
+回复先写结果，再写由谁管理、安装位置、如何调用或停用、实际验证到哪一步。涉及迁移时补充保留项、备份位置及回退方式。只列确实未完成的步骤和原因。

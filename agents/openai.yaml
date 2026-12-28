@@ -1,4 +1,7 @@
 interface:
-  display_name: "Codex 桌面插件安装助手"
-  short_description: "为 Windows 版 Codex 插件管理系统导入、配置并核验本地插件"
-  default_prompt: "使用 $codex-mod-installer 检查这个插件是否兼容，在当前 Windows 账户中导入并验证，先保持关闭。"
+  display_name: "Codex 插件安装与配置"
+  short_description: "按本机插件管理器的规则安装、迁移和验证 Codex 扩展"
+  brand_color: "#166252"
+  default_prompt: "使用 $codex-plugin-setup 安装并配置我提供的 Codex 扩展。先查重并选择合适的宿主，优先用本机管理器接管可独立运行的插件，保留已有设置，完成后验证实际效果。"
+policy:
+  allow_implicit_invocation: true
